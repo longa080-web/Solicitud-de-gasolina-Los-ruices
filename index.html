@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Sistema de Control de Combustibles - INTER (Múltiples C.O.)</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        :root {
+            --bg-primary: #f5f7fa; --bg-secondary: #ffffff; --bg-sidebar: #2c3e50;
+            --text-primary: #333333; --text-secondary: #666666; --border-color: #e0e0e0;
+            --accent-blue: #3498db; --accent-green: #27ae60; --accent-red: #e74c3c;
+            --accent-orange: #f39c12;
+            --header-gradient-start: #1a2980; --header-gradient-end: #26d0ce;
+            --card-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        body.dark-mode {
+            --bg-primary: #1a1a2e; --bg-secondary: #16213e; --bg-sidebar: #0f0f1f;
+            --text-primary: #e0e0e0; --text-secondary: #aaaaaa; --border-color: #2d2d44;
+            --card-shadow: 0 2px 8px rgba(0,0,0,0.3);
+        }
+        body { background-color: var(--bg-primary); color: var(--text-primary); line-height: 1.4; font-size: 14px; }
+        .app-container { display: flex; flex-direction: column; min-height: 100vh; }
+        .header {
+            background: linear-gradient(135deg, var(--header-gradient-start), var(--header-gradient-end));
+            color: white; padding: 0.8rem 1.5rem; display: flex; justify-content: space-between;
+            align-items: center; flex-wrap: wrap; gap: 0.8rem; position: sticky; top: 0; z-index: 100;
+        }
+        .header h1 { display: flex; align-items: center; gap: 10px; font-size: 1.2rem; }
+        .header-info { display: flex; gap: 15px; font-size: 0.8rem; }
+        .user-info { display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,0.2); padding: 4px 12px; border-radius: 25px; }
+        .logout-btn, .theme-toggle { background: rgba(255,255,255,0.3); border: none; color: white; padding: 4px 10px; border-radius: 20px; cursor: pointer; font-size: 0.75rem; }
+        .sync-status { background: rgba(255,255,255,0.2); padding: 4px 8px; border-radius: 20px; font-size: 0.65rem; }
+        .main-layout { display: flex; flex: 1; }
+        .sidebar { width: 240px; background-color: var(--bg-sidebar); padding: 1rem 0; flex-shrink: 0; }
+        .menu { display: flex; flex-direction: column; gap: 4px; padding: 0 0.8rem; }
+        .menu-btn { background: none; border: none; color: #bdc3c7; padding: 10px 12px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 10px; font-size: 0.85rem; width: 100%; text-align: left; }
+        .menu-btn:hover { background-color: #34495e; color: white; }
+        .menu-btn.active { background-color: var(--accent-blue); color: white; }
+        .sidebar-stats { margin: 1rem; padding: 0.8rem; background-color: #34495e; border-radius: 8px; }
+        .sidebar-stats h4 { margin-bottom: 10px; color: #ecf0f1; font-size: 0.85rem; }
+        .stat-row { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 0.75rem; color: #ecf0f1; }
+        .content-area { flex: 1; padding: 1.2rem; overflow-y: auto; }
+        .section { display: none; animation: fadeIn 0.3s; }
+        .section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .card { background-color: var(--bg-secondary); border-radius: 12px; box-shadow: var(--card-shadow); padding: 1.2rem; margin-bottom: 1.2rem; }
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.8rem; }
+        .form-group { margin-bottom: 0.8rem; }
+        .form-group label { display: block; margin-bottom: 0.4rem; font-weight: 600; font-size: 0.8rem; }
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%; padding: 8px 10px; border: 1px solid var(--border-color);
+            border-radius: 6px; background-color: var(--bg-secondary); color: var(--text-primary); font-size: 0.85rem;
+        }
+        .btn { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; }
+        .btn-primary { background-color: var(--accent-blue); color: white; }
+        .btn-success { background-color: var(--accent-green); color: white; }
+        .btn-secondary { background-color: #95a5a6; color: white; }
+        .btn-warning { background-color: var(--accent-orange); color: white; }
+        .btn-danger { background-color: var(--accent-red); color: white; }
+        .btn-sm { padding: 4px 8px; font-size: 0.7rem; }
+        .filters-bar { display: flex; flex-wrap: wrap; gap: 0.8rem; margin-bottom: 1.2rem; padding: 0.8rem; background-color: var(--bg-secondary); border-radius: 10px; align-items: flex-end; }
+        .filters-bar .form-group { margin-bottom: 0; flex: 1; min-width: 130px; }
+        .table-container { overflow-x: auto; border-radius: 10px; max-height: 500px; overflow-y: auto; }
+        table { width: 100%; border-collapse: collapse; min-width: 800px; }
+        th, td { padding: 10px; text-align: left; border-bottom: 1px solid var(--border-color); font-size: 0.8rem; }
+        th { background-color: var(--accent-blue); color: white; position: sticky; top: 0; }
+        tr:hover { background-color: rgba(52, 152, 219, 0.1); }
+        tr.pending-row { background-color: rgba(243, 156, 18, 0.1); }
+        .action-btns { display: flex; gap: 4px; flex-wrap: wrap; }
+        .action-btn { padding: 3px 6px; border: none; border-radius: 4px; cursor: pointer; font-size: 0.65rem; }
+        .edit-btn { background-color: var(--accent-orange); color: white; }
+        .complete-btn { background-color: var(--accent-green); color: white; }
+        .delete-btn { background-color: var(--accent-red); color: white; }
+        .print-btn { background-color: var(--accent-blue); color: white; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.7); z-index: 1000; justify-content: center; align-items: center; }
+        .modal-content { background-color: var(--bg-secondary); border-radius: 12px; max-width: 700px; width: 95%; max-height: 90vh; overflow-y: auto; }
+        .modal-header { padding: 0.8rem; background-color: var(--accent-blue); color: white; border-radius: 12px 12px 0 0; display: flex; justify-content: space-between; align-items: center; }
+        .modal-body { padding: 1.2rem; }
+        .modal-footer { padding: 0.8rem; display: flex; justify-content: flex-end; gap: 0.8rem; border-top: 1px solid var(--border-color); }
+        .close-modal { font-size: 1.3rem; cursor: pointer; }
+        .chart-container { position: relative; height: 350px; margin-bottom: 20px; }
+        
+        /* TICKET */
+        .ticket-container { background: white; padding: 0; margin: 0; }
+        .ticket-copy {
+            width: 16.5cm; height: 10cm; border: 2px solid #1a2980; padding: 5px 6px; background: white;
+            border-radius: 4px; font-family: 'Courier New', monospace, 'Segoe UI'; font-size: 8.5px; color: black;
+            margin: 0 auto; box-sizing: border-box; page-break-after: avoid; page-break-inside: avoid;
+            break-inside: avoid; position: relative; display: flex; flex-direction: column; overflow: hidden;
+        }
+        .ticket-copy h2 { font-size: 11px; margin: 0; text-align: center; line-height: 1.2; }
+        .ticket-copy .subtitle { text-align: center; font-size: 6.5px; margin-bottom: 2px; color: #555; }
+        .ticket-header { text-align: center; border-bottom: 1px dashed #ccc; margin-bottom: 3px; padding-bottom: 2px; }
+        .ticket-code { background: #f0f0f0; padding: 2px 5px; margin-bottom: 4px; display: flex; justify-content: space-between; font-weight: bold; font-size: 7.5px; }
+        .ticket-details { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px 4px; margin-bottom: 4px; font-size: 7.5px; flex: 1; }
+        .ticket-details div { line-height: 1.2; overflow: hidden; white-space: normal; word-break: break-word; }
+        .ticket-details small { font-size: 6px; color: #666; display: block; }
+        .ticket-details strong { font-size: 7.5px; word-break: break-word; font-weight: 600; display: block; overflow: hidden; text-overflow: ellipsis; }
+        .signature-area { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; margin-top: 3px; padding-top: 3px; border-top: 1px dashed #ccc; gap: 3px; }
+        .signature-line { border-bottom: 1px solid #000; height: 14px; margin-bottom: 2px; }
+        .signature-area small { font-size: 5.5px; color: #666; }
+        .ticket-obs { margin-top: 3px; text-align: center; font-size: 6.5px; color: #666; padding: 2px; background: #f9f9f9; border-radius: 3px; word-break: break-word; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .ticket-obs span { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+        .ticket-warning { margin-top: 3px; text-align: center; font-size: 6.5px; color: #e67e22; font-weight: bold; padding: 2px; background: #fff3e0; border-radius: 3px; line-height: 1.2; }
+        .divider-line { text-align: center; color: #e74c3c; font-size: 8px; letter-spacing: 2px; margin: 3px 0; font-weight: bold; }
+        .status-badge { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 0.7rem; font-weight: bold; }
+        .status-pending { background-color: #f39c12; color: #fff; }
+        .status-completed { background-color: #27ae60; color: #fff; }
+        
+        .login-container { display: flex; justify-content: center; align-items: center; min-height: 100vh; background: linear-gradient(135deg, #1a2980, #26d0ce); padding: 20px; }
+        .login-card { background: white; padding: 2rem; border-radius: 20px; width: 100%; max-width: 500px; }
+        .login-card h2 { text-align: center; margin-bottom: 1.5rem; color: #2c3e50; }
+        .login-card input { width: 100%; padding: 12px 15px; margin-bottom: 1rem; border: 2px solid #e0e0e0; border-radius: 10px; font-size: 1rem; }
+        .user-badge { display: inline-block; background: #f8f9fa; padding: 8px 15px; margin: 5px; border-radius: 25px; font-size: 0.8rem; cursor: pointer; border: 1px solid #ddd; }
+        .user-badge.admin { background: #e74c3c; color: white; }
+        .user-badge.supervisor { background: #3498db; color: white; }
+        .selected-user { background: var(--accent-blue) !important; color: white !important; }
+        .login-btn { width: 100%; padding: 12px; background: linear-gradient(135deg, #27ae60, #229954); border: none; border-radius: 10px; color: white; font-weight: bold; cursor: pointer; }
+        .empty-table { text-align: center; padding: 40px; }
+        
+        @media (max-width: 768px) {
+            .main-layout { flex-direction: column; } .sidebar { width: 100%; }
+            .menu { flex-direction: row; flex-wrap: wrap; } .menu-btn { width: auto; }
+            .chart-container { height: 250px; } .ticket-copy { width: 95%; height: auto; min-height: auto; }
+        }
+        @media print {
+            .sidebar, .header, .modal-footer, .theme-toggle, .menu, .filters-bar, .action-btns,
+            .sync-status, .modal-header, .close-modal, .btn, .logout-btn, .user-info, .header-info,
+            .modal-footer button:not(#printTicketBtn) { display: none !important; }
+            @page { size: letter; margin: 0.4cm 0.2cm; }
+            .modal { position: relative !important; display: block !important; background: white !important; top: 0 !important; left: 0 !important; width: 100% !important; height: auto !important; overflow: visible !important; padding: 0 !important; margin: 0 !important; }
+            .modal-content { position: relative !important; max-width: 100% !important; width: 100% !important; margin: 0 !important; padding: 0 !important; box-shadow: none !important; background: white !important; border-radius: 0 !important; overflow: visible !important; max-height: none !important; height: auto !important; }
+            .modal-header { display: none !important; }
+            .modal-body { padding: 0 !important; background: white !important; overflow: visible !important; }
+            .ticket-container { display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: flex-start !important; padding: 0 !important; margin: 0 !important; gap: 0 !important; }
+            .ticket-copy { width: 16.5cm !important; height: 10cm !important; border: 2px solid #000 !important; margin: 0 auto 3px auto !important; page-break-after: avoid !important; page-break-inside: avoid !important; break-inside: avoid !important; break-after: avoid !important; box-shadow: none !important; position: relative !important; top: 0 !important; left: 0 !important; transform: none !important; overflow: hidden !important; }
+            .ticket-copy:first-child { margin-top: 0 !important; page-break-before: avoid !important; }
+            .divider-line { margin: 2px auto !important; page-break-after: avoid !important; page-break-before: avoid !important; text-align: center !important; width: 100% !important; }
+            body { background: white !important; margin: 0 !important; padding: 0 !important; }
+            #printTicketBtn { display: none !important; }
+        }
+        @media screen { .ticket-copy { margin: 0 auto 12px auto; box-shadow: 0 2px 8px rgba(0,0,0,0.1); } }
+        
+        /* REPORTE POR C.O. */
+        .reporte-filtros { display: flex; flex-wrap: wrap; gap: 0.8rem; padding: 0.8rem; background: var(--bg-secondary); border-radius: 10px; margin-bottom: 1rem; align-items: flex-end; }
+        .reporte-filtros .form-group { flex: 1; min-width: 130px; margin-bottom: 0; }
+        .reporte-filtros .form-group label { font-size: 0.7rem; color: var(--text-secondary); }
+        .reporte-resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.8rem; margin-bottom: 1rem; }
+        .reporte-resumen .stat-card { background: var(--bg-secondary); padding: 1rem; border-radius: 10px; text-align: center; box-shadow: var(--card-shadow); }
+        .reporte-resumen .stat-card .number { font-size: 1.8rem; font-weight: bold; color: var(--accent-blue); }
+        .reporte-resumen .stat-card .label { font-size: 0.8rem; color: var(--text-secondary); }
+        .reporte-resumen .stat-card.total-litros .number { color: var(--accent-green); }
+        .reporte-resumen .stat-card.total-costo .number { color: var(--accent-orange); }
+        .reporte-resumen .stat-card.total-tickets .number { color: var(--accent-blue); }
+    </style>
+</head>
+<body>
+    <div id="loginContainer" class="login-container">
+        <div class="login-card">
+            <h2><i class="fas fa-gas-pump"></i> Control de Combustibles INTER</h2>
+            <p style="text-align:center; font-size:0.8rem; color:#666; margin-bottom:1rem;">
+                C.O. Los Ruices · La Naya · El Rosal · MSO · Obras
+            </p>
+            <input type="text" id="loginUser" placeholder="👤 Usuario" readonly>
+            <input type="password" id="loginPass" placeholder="🔒 Contraseña">
+            <button onclick="login()" class="login-btn"><i class="fas fa-sign-in-alt"></i> Ingresar</button>
+            
+            <div style="margin-top: 1.5rem; text-align: center;">
+                <h3>Selecciona tu usuario:</h3>
+                <span class="user-badge admin" onclick="selectUser('admin')">Administrador</span>
+                <span class="user-badge supervisor" onclick="selectUser('jairo.tovar')">Jairo Tovar (Los Ruices)</span>
+                <span class="user-badge supervisor" onclick="selectUser('nelson.perez')">Nelson Perez (El Rosal)</span>
+                <span class="user-badge supervisor" onclick="selectUser('eduardo.andrade')">Eduardo Andrade (La Naya)</span>
+                <span class="user-badge supervisor" onclick="selectUser('lismar.ramos')">Lismar Ramos (Obras)</span>
+            </div>
+            <div class="login-note" style="margin-top: 1rem; text-align: center; font-size: 0.7rem; color: #999;">
+                <i class="fas fa-key"></i> Cada usuario conoce su contraseña personal
+            </div>
+        </div>
+    </div>
+
+    <div id="appContainer" style="display: none;">
+        <div class="app-container">
+            <header class="header">
+                <h1><i class="fas fa-gas-pump"></i> Control de Combustibles INTER</h1>
+                <div class="header-info">
+                    <span><i class="far fa-calendar-alt"></i> <span id="currentDate"></span></span>
+                    <span><i class="fas fa-database"></i> Registros: <span id="totalRecords">0</span></span>
+                    <span class="sync-status" id="syncStatus"><i class="fas fa-cloud-upload-alt"></i> Conectando...</span>
+                </div>
+                <div class="user-info">
+                    <span><i class="fas fa-user-shield"></i> <span id="userRoleDisplay"></span></span>
+                    <span><i class="fas fa-building"></i> <span id="userCODisplay"></span></span>
+                    <button class="logout-btn" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Salir</button>
+                    <button class="theme-toggle" id="themeToggle"><i class="fas fa-moon"></i> Modo Oscuro</button>
+                </div>
+            </header>
+
+            <div class="main-layout">
+                <aside class="sidebar">
+                    <div class="menu">
+                        <button class="menu-btn active" data-section="ticket"><i class="fas fa-ticket-alt"></i> Generar Ticket</button>
+                        <button class="menu-btn" data-section="historial"><i class="fas fa-history"></i> Historial</button>
+                        <button class="menu-btn admin-only" data-section="metricas" id="menuMetricas" style="display: none;"><i class="fas fa-chart-line"></i> Métricas</button>
+                        <button class="menu-btn admin-only" data-section="reporte" id="menuReporte" style="display: none;"><i class="fas fa-file-pdf"></i> Reporte por C.O.</button>
+                    </div>
+                    <div class="sidebar-stats">
+                        <h4>Resumen Hoy</h4>
+                        <div class="stat-row"><span>Litros:</span><strong id="todayLiters">0</strong></div>
+                        <div class="stat-row"><span>Registros:</span><strong id="todayCount">0</strong></div>
+                        <div class="stat-row"><span>Costo:</span><strong id="todayCost">$0</strong></div>
+                    </div>
+                </aside>
+
+                <main class="content-area">
+                    <section id="ticket" class="section active">
+                        <div class="card">
+                            <h2>Generar Ticket de Combustible (Pre-carga)</h2>
+                            <p style="color: var(--accent-orange); margin-bottom: 1rem;"><i class="fas fa-info-circle"></i> Complete los datos del vehículo y autorización. El campo LITROS se completará DESPUÉS de surtir el combustible.</p>
+                            <form id="ticketForm">
+                                <div class="form-grid">
+                                    <div class="form-group"><label>N° Ticket</label><input type="text" id="ticketNumero" readonly style="background:#e8f5e9; font-weight:bold;"></div>
+                                    <div class="form-group"><label>Fecha</label><input type="date" id="ticketFecha" readonly></div>
+                                    <div class="form-group"><label>Centro de Operaciones *</label><select id="ticketCO" required>
+                                        <option value="">Seleccione...</option>
+                                        <option value="Los Ruices">C.O Los Ruices</option>
+                                        <option value="El Rosal">C.O El Rosal</option>
+                                        <option value="La Naya">C.O La Naya</option>
+                                        <option value="Obras">C.O Obras</option>
+                                        <option value="MSO Caracas">MSO Caracas</option>
+                                        <option value="MSO Visita">MSO Visita</option>
+                                    </select></div>
+                                    <div class="form-group" id="departamentoMsoGroup" style="display: none;">
+                                        <label>Departamento MSO Caracas *</label>
+                                        <select id="departamentoMSO">
+                                            <option value="">Seleccione...</option>
+                                            <option value="Presidencia">Presidencia</option>
+                                            <option value="Documentacion de Obras">Documentación de Obras</option>
+                                            <option value="Marketing">Marketing</option>
+                                            <option value="Operaciones IP">Operaciones IP</option>
+                                            <option value="Backbone">Backbone</option>
+                                            <option value="Importaciones">Importaciones</option>
+                                            <option value="RRHH MSO">RRHH MSO</option>
+                                            <option value="Corporativo MSO">Corporativo MSO</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group"><label>Solicitante *</label><input type="text" id="ticketSolicitante" list="solicitantesList" required autocomplete="off"></div>
+                                    <div class="form-group"><label>Placa *</label><input type="text" id="ticketPlaca" list="placasList" required autocomplete="off" style="text-transform: uppercase;"></div>
+                                    <div class="form-group"><label>Tipo Combustible *</label><select id="ticketTipo" required>
+                                        <option value="gasolina">Gasolina ($0.50/L)</option>
+                                        <option value="gasoil">Gasoil ($0.48/L)</option>
+                                    </select></div>
+                                    <div class="form-group"><label>Litros (se llenará después)</label><input type="number" id="ticketLitros" step="0.01" min="0" placeholder="Se completará al cargar" disabled style="background:#f0f0f0;"></div>
+                                    <div class="form-group"><label>Costo Total</label><input type="text" id="costoTotalTicket" value="$0.00" readonly style="background:#e8f5e9;"></div>
+                                    <div class="form-group"><label>Autorizado por *</label><input type="text" id="ticketAutorizado" list="autorizadosList" required autocomplete="off"></div>
+                                    <div class="form-group full-width"><label>Observaciones</label><textarea id="ticketObs" rows="2"></textarea></div>
+                                </div>
+                                <datalist id="solicitantesList"></datalist>
+                                <datalist id="placasList"></datalist>
+                                <datalist id="autorizadosList"></datalist>
+                                <div style="margin-top:1rem;">
+                                    <button type="submit" class="btn btn-success"><i class="fas fa-print"></i> Generar Ticket (Pre-carga)</button>
+                                    <button type="reset" class="btn btn-secondary">Limpiar</button>
+                                </div>
+                            </form>
+                        </div>
+                    </section>
+
+                    <section id="metricas" class="section">
+                        <div class="card">
+                            <h2>Métricas de Consumo por Centro de Operaciones</h2>
+                            <div class="filters-bar">
+                                <div class="form-group"><label>Período</label><select id="metricPeriodo">
+                                    <option value="diario">Diario (Hoy)</option>
+                                    <option value="semanal">Semanal (Últimos 7 días)</option>
+                                    <option value="mensual">Mensual</option>
+                                    <option value="anual">Anual</option>
+                                </select></div>
+                                <div class="form-group" id="monthGroup" style="display:none;"><label>Mes</label><input type="month" id="metricMonth"></div>
+                                <div class="form-group" id="yearGroup" style="display:none;"><label>Año</label><input type="number" id="metricYear" placeholder="2024"></div>
+                                <button id="aplicarFiltros" class="btn btn-primary">Aplicar Filtros</button>
+                                <button id="exportarPDFMetricas" class="btn btn-success"><i class="fas fa-file-pdf"></i> Exportar PDF</button>
+                            </div>
+                            <div class="chart-container"><canvas id="barrasChart"></canvas></div>
+                            <div class="table-container" style="margin-top:1rem;">
+                                <h3>Detalle por Centro</h3>
+                                <table id="detalleMetricas">
+                                    <thead><tr><th>Centro de Operaciones</th><th>Total Litros</th><th>Total Costo ($)</th><th>Cantidad de Tickets</th></tr></thead>
+                                    <tbody id="detalleMetricasBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section id="reporte" class="section">
+                        <div class="card">
+                            <h2><i class="fas fa-file-pdf" style="color: var(--accent-red);"></i> Reporte de Consumo por Centro de Operaciones</h2>
+                            <p style="color: var(--text-secondary); margin-bottom: 1rem;">Filtra por centro, rango de fechas y solicitante. Exporta a PDF el consumo de combustible.</p>
+                            
+                            <div class="reporte-filtros">
+                                <div class="form-group">
+                                    <label>Centro de Operaciones</label>
+                                    <select id="reporteCentro">
+                                        <option value="">Todos los C.O.</option>
+                                        <option value="Los Ruices">C.O Los Ruices</option>
+                                        <option value="El Rosal">C.O El Rosal</option>
+                                        <option value="La Naya">C.O La Naya</option>
+                                        <option value="Obras">C.O Obras</option>
+                                        <option value="MSO Caracas">MSO Caracas</option>
+                                        <option value="MSO Visita">MSO Visita</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Fecha Desde</label>
+                                    <input type="date" id="reporteFechaDesde">
+                                </div>
+                                <div class="form-group">
+                                    <label>Fecha Hasta</label>
+                                    <input type="date" id="reporteFechaHasta">
+                                </div>
+                                <div class="form-group">
+                                    <label>Buscar por Solicitante</label>
+                                    <input type="text" id="reporteFiltroNombre" placeholder="Nombre del solicitante..." list="reporteSolicitantesList">
+                                    <datalist id="reporteSolicitantesList"></datalist>
+                                </div>
+                                <button id="btnAplicarReporte" class="btn btn-primary"><i class="fas fa-search"></i> Aplicar Filtros</button>
+                                <button id="btnExportarReporte" class="btn btn-danger"><i class="fas fa-file-pdf"></i> Exportar PDF</button>
+                            </div>
+
+                            <div class="reporte-resumen" id="reporteResumen">
+                                <div class="stat-card total-litros">
+                                    <div class="number" id="reporteTotalLitros">0.00</div>
+                                    <div class="label">Total Litros</div>
+                                </div>
+                                <div class="stat-card total-costo">
+                                    <div class="number" id="reporteTotalCosto">$0.00</div>
+                                    <div class="label">Total Costo</div>
+                                </div>
+                                <div class="stat-card total-tickets">
+                                    <div class="number" id="reporteTotalTickets">0</div>
+                                    <div class="label">Total Tickets</div>
+                                </div>
+                            </div>
+
+                            <div class="table-container" style="max-height: 400px;">
+                                <table id="reporteTable">
+                                    <thead>
+                                        <tr><th>Fecha</th><th>Ticket</th><th>C.O.</th><th>Solicitante</th><th>Placa</th><th>Tipo</th><th>Litros</th><th>Costo</th><th>Autorizado</th><th>Estado</th></tr>
+                                    </thead>
+                                    <tbody id="reporteBody">
+                                        <tr><td colspan="10" style="text-align:center; padding:40px;">Seleccione un rango de fechas y aplique filtros</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section id="historial" class="section">
+                        <div class="card">
+                            <h2>Historial de Solicitudes</h2>
+                            <div class="filters-bar">
+                                <div class="form-group"><input type="text" id="filterPlaca" placeholder="🔍 Placa"></div>
+                                <div class="form-group"><input type="text" id="filterSolicitante" placeholder="🔍 Solicitante"></div>
+                                <div class="form-group"><select id="filterCO">
+                                    <option value="">Todos los CO</option>
+                                    <option value="Los Ruices">Los Ruices</option>
+                                    <option value="El Rosal">El Rosal</option>
+                                    <option value="La Naya">La Naya</option>
+                                    <option value="Obras">Obras</option>
+                                    <option value="MSO Caracas">MSO Caracas</option>
+                                    <option value="MSO Visita">MSO Visita</option>
+                                </select></div>
+                                <div class="form-group"><input type="date" id="filterDate"></div>
+                                <button id="clearFilters" class="btn btn-secondary btn-sm">Limpiar</button>
+                            </div>
+                            <div class="table-container">
+                                <table id="historialTable">
+                                    <thead>
+                                        <tr><th>Fecha</th><th>Ticket</th><th>Placa</th><th>CO</th><th>Solicitante</th><th>Tipo</th><th>Litros</th><th>Costo</th><th>Estado</th><th>Acciones</th></tr>
+                                    </thead>
+                                    <tbody id="historialBody">
+                                        <tr><td colspan="10" style="text-align:center; padding:40px;">Cargando datos...</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
+                </main>
+            </div>
+        </div>
+    </div>
+
+    <div id="editTicketModal" class="modal"><div class="modal-content"><div class="modal-header"><h3>Completar / Editar Ticket</h3><span class="close-modal">&times;</span></div><div class="modal-body" id="editTicketBody"></div></div></div>
+    <div id="ticketModal" class="modal"><div class="modal-content"><div class="modal-header"><h3>Ticket de Combustible</h3><span class="close-modal">&times;</span></div><div class="modal-body" id="ticketModalBody"></div><div class="modal-footer"><button id="printTicketBtn" class="btn btn-success">Imprimir</button><button class="close-modal btn btn-secondary">Cerrar</button></div></div></div>
+
+    <script type="module">
+        // USUARIOS - SIN El Paraiso
+        const USUARIOS = {
+            admin: { password: "Admin1234", role: "admin", name: "Administrador", centro: null },
+            "jairo.tovar": { password: "Inter1234", role: "supervisor", name: "Jairo Tovar", centro: "Los Ruices" },
+            "nelson.perez": { password: "Inter1234", role: "supervisor", name: "Nelson Perez", centro: "El Rosal" },
+            "eduardo.andrade": { password: "Inter1234", role: "supervisor", name: "Eduardo Andrade", centro: "La Naya" },
+            "lismar.ramos": { password: "Inter1234", role: "supervisor", name: "Lismar Ramos", centro: "Obras" }
+        };
+        
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        
+        // ===== NUEVO SDK - Proyecto: combustible-los-ruices =====
+        const firebaseConfig = {
+            apiKey: "AIzaSyDeLz_Acx7VJsiZFcpWVtZKk70CdNE-y1o",
+            authDomain: "combustible-los-ruices.firebaseapp.com",
+            projectId: "combustible-los-ruices",
+            storageBucket: "combustible-los-ruices.firebasestorage.app",
+            messagingSenderId: "1079626757968",
+            appId: "1:1079626757968:web:47fd9e8141f854c5fe9e55"
+        };
+        
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const ticketsCollection = collection(db, 'tickets_otros_co');
+        
+        let currentUser = null;
+        let registros = [];
+        let barrasChart = null;
+        let unsubscribe = null;
+        
+        let autocompletarData = { solicitantes: new Set(), placas: new Set(), autorizados: new Set() };
+        
+        function getVenezuelaDateString() {
+            const now = new Date();
+            const venezuelaOffset = -4;
+            const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
+            const venezuelaTime = new Date(utc + (venezuelaOffset * 3600000));
+            const year = venezuelaTime.getFullYear();
+            const month = String(venezuelaTime.getMonth() + 1).padStart(2, '0');
+            const day = String(venezuelaTime.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+        
+        function formatDate(dateStr) {
+            if (!dateStr) return '--/--/----';
+            const parts = dateStr.split('-');
+            return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : dateStr;
+        }
+        
+        function getToday() { return getVenezuelaDateString(); }
+        
+        function generateTicketNumber(centro, departamentoMSO = null) {
+            const today = getVenezuelaDateString();
+            const year = today.slice(2,4);
+            const month = today.slice(5,7);
+            
+            let prefix = '';
+            if (centro === 'MSO Caracas' && departamentoMSO && departamentoMSO !== '') {
+                const deptoMap = {
+                    'Presidencia': 'PRE', 'Documentacion de Obras': 'DOC', 'Marketing': 'MKT',
+                    'Operaciones IP': 'OPIP', 'Backbone': 'BB', 'Importaciones': 'IMP',
+                    'RRHH MSO': 'RRHH', 'Corporativo MSO': 'CORP'
+                };
+                prefix = deptoMap[departamentoMSO] || 'MSO';
+            } else {
+                const centroMap = {
+                    'Los Ruices': 'LR', 'El Rosal': 'ER', 'La Naya': 'LN',
+                    'Obras': 'OBR', 'MSO Caracas': 'MSO', 'MSO Visita': 'MSOV'
+                };
+                prefix = centroMap[centro] || 'GEN';
+            }
+            
+            let registrosDelGrupo = registros.filter(r => {
+                if (r.fecha !== today) return false;
+                if (centro === 'MSO Caracas' && departamentoMSO && departamentoMSO !== '') {
+                    return r.centro === centro && r.departamentoMSO === departamentoMSO;
+                } else {
+                    return r.centro === centro && (!r.departamentoMSO || r.departamentoMSO === '');
+                }
+            });
+            
+            const count = registrosDelGrupo.length + 1;
+            return `${prefix}-${year}${month}-${count.toString().padStart(3,'0')}`;
+        }
+        
+        function calcularCosto(litros, tipo) {
+            if (!litros || litros <= 0) return 0;
+            return litros * (tipo === 'gasolina' ? 0.50 : 0.48);
+        }
+        
+        window.selectUser = function(username) { 
+            document.getElementById('loginUser').value = username;
+            document.querySelectorAll('.user-badge').forEach(b => b.classList.remove('selected-user'));
+            if(event && event.target) event.target.classList.add('selected-user');
+            document.getElementById('loginPass').focus();
+        };
+        
+        function actualizarAutocompletar() {
+            autocompletarData.solicitantes.clear();
+            autocompletarData.placas.clear();
+            autocompletarData.autorizados.clear();
+            
+            registros.forEach(r => {
+                if (r.solicitante) autocompletarData.solicitantes.add(r.solicitante);
+                if (r.placa) autocompletarData.placas.add(r.placa.toUpperCase());
+                if (r.autorizado) autocompletarData.autorizados.add(r.autorizado);
+            });
+            
+            const solicitantesList = document.getElementById('solicitantesList');
+            const placasList = document.getElementById('placasList');
+            const autorizadosList = document.getElementById('autorizadosList');
+            
+            if (solicitantesList) { solicitantesList.innerHTML = ''; Array.from(autocompletarData.solicitantes).sort().forEach(s => { const o = document.createElement('option'); o.value = s; solicitantesList.appendChild(o); }); }
+            if (placasList) { placasList.innerHTML = ''; Array.from(autocompletarData.placas).sort().forEach(p => { const o = document.createElement('option'); o.value = p; placasList.appendChild(o); }); }
+            if (autorizadosList) { autorizadosList.innerHTML = ''; Array.from(autocompletarData.autorizados).sort().forEach(a => { const o = document.createElement('option'); o.value = a; autorizadosList.appendChild(o); }); }
+            
+            const reporteList = document.getElementById('reporteSolicitantesList');
+            if (reporteList) { reporteList.innerHTML = ''; Array.from(autocompletarData.solicitantes).sort().forEach(s => { const o = document.createElement('option'); o.value = s; reporteList.appendChild(o); }); }
+        }
+        
+        async function login() {
+            const user = document.getElementById('loginUser').value.toLowerCase().trim();
+            const pass = document.getElementById('loginPass').value;
+            if (!user) { alert("Seleccione un usuario"); return; }
+            if (!pass) { alert("Ingrese contraseña"); return; }
+            if (USUARIOS[user] && USUARIOS[user].password === pass) {
+                currentUser = { username: user, ...USUARIOS[user] };
+                localStorage.setItem('currentUser_otros_co', JSON.stringify(currentUser));
+                document.getElementById('loginContainer').style.display = 'none';
+                document.getElementById('appContainer').style.display = 'block';
+                document.getElementById('userRoleDisplay').textContent = currentUser.name + (currentUser.role === 'admin' ? ' (Admin)' : ' (Supervisor)');
+                document.getElementById('userCODisplay').textContent = currentUser.centro || 'Todos los Centros';
+                
+                if (currentUser.role === 'admin') {
+                    document.getElementById('menuMetricas').style.display = 'flex';
+                    document.getElementById('menuReporte').style.display = 'flex';
+                    document.getElementById('ticketCO').disabled = false;
+                    document.getElementById('filterCO').disabled = false;
+                } else {
+                    document.getElementById('menuMetricas').style.display = 'none';
+                    document.getElementById('menuReporte').style.display = 'none';
+                    if (currentUser.centro) {
+                        const ticketCO = document.getElementById('ticketCO');
+                        for(let i=0; i<ticketCO.options.length; i++) { if(ticketCO.options[i].value === currentUser.centro) ticketCO.selectedIndex = i; }
+                        ticketCO.disabled = true;
+                        const filterCO = document.getElementById('filterCO');
+                        for(let i=0; i<filterCO.options.length; i++) { if(filterCO.options[i].value === currentUser.centro) filterCO.selectedIndex = i; }
+                        filterCO.disabled = true;
+                    }
+                }
+                await loadDataFromFirebase();
+                init();
+            } else {
+                alert('Contraseña incorrecta');
+                document.getElementById('loginPass').value = '';
+            }
+        }
+        
+        function logout() {
+            if (unsubscribe) unsubscribe();
+            currentUser = null;
+            localStorage.removeItem('currentUser_otros_co');
+            document.getElementById('loginContainer').style.display = 'flex';
+            document.getElementById('appContainer').style.display = 'none';
+            document.getElementById('loginUser').value = '';
+            document.getElementById('loginPass').value = '';
+        }
+        
+        function updateSyncStatus(status, message = null) {
+            const statusEl = document.getElementById('syncStatus');
+            if (!statusEl) return;
+            if (status === 'error') statusEl.innerHTML = `<i class="fas fa-exclamation-triangle"></i> ${message || 'Error'}`;
+            else if (status === 'syncing') statusEl.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sincronizando...';
+            else if (status === 'success') statusEl.innerHTML = '<i class="fas fa-cloud-upload-alt"></i> Sincronizado';
+            else if (status === 'offline') statusEl.innerHTML = '<i class="fas fa-wifi-slash"></i> Offline';
+        }
+        
+        async function loadDataFromFirebase() {
+            try {
+                updateSyncStatus('syncing');
+                if (unsubscribe) unsubscribe();
+                unsubscribe = onSnapshot(ticketsCollection, (snapshot) => {
+                    registros = [];
+                    snapshot.forEach((docSnap) => { const data = docSnap.data(); registros.push({ id: docSnap.id, ...data }); });
+                    console.log("Registros cargados:", registros.length);
+                    actualizarAutocompletar();
+                    updateUI();
+                    updateSyncStatus('success');
+                }, (error) => {
+                    console.error("Error en Firebase:", error);
+                    updateSyncStatus('error', 'Error de conexión');
+                    cargarLocales();
+                });
+            } catch (error) { console.error("Error:", error); cargarLocales(); }
+        }
+        
+        function cargarLocales() {
+            const localData = localStorage.getItem('combustible_tickets_otros_co');
+            if (localData) { 
+                registros = JSON.parse(localData);
+                actualizarAutocompletar();
+                updateUI(); 
+                updateSyncStatus('offline'); 
+            } else { updateUI(); }
+        }
+        
+        async function addRegistro(registro) {
+            try {
+                updateSyncStatus('syncing');
+                const docRef = await addDoc(ticketsCollection, registro);
+                return true;
+            } catch (error) {
+                console.error("Error al guardar:", error);
+                alert('Error al guardar en la nube. Se guardará localmente.');
+                const localId = 'local_' + Date.now();
+                const localRegistro = { ...registro, id: localId };
+                registros.push(localRegistro);
+                localStorage.setItem('combustible_tickets_otros_co', JSON.stringify(registros));
+                actualizarAutocompletar();
+                updateUI();
+                return true;
+            }
+        }
+        
+        async function updateRegistro(id, data) {
+            try {
+                const docRef = doc(db, 'tickets_otros_co', id);
+                await updateDoc(docRef, data);
+                return true;
+            } catch (error) {
+                console.error("Error al actualizar:", error);
+                const index = registros.findIndex(r => r.id === id);
+                if (index !== -1) {
+                    registros[index] = { ...registros[index], ...data };
+                    localStorage.setItem('combustible_tickets_otros_co', JSON.stringify(registros));
+                    actualizarAutocompletar();
+                    updateUI();
+                }
+                alert('Error al actualizar en la nube, pero se guardó localmente.');
+                return false;
+            }
+        }
+        
+        window.deleteRegistro = async function(id) {
+            if(currentUser.role !== 'admin') { alert('Solo administrador puede eliminar'); return false; }
+            if(confirm('⚠️ ¿Eliminar permanentemente este ticket?\nEsta acción no se puede deshacer.')) {
+                try {
+                    const docRef = doc(db, 'tickets_otros_co', id);
+                    await deleteDoc(docRef);
+                    const localBackup = localStorage.getItem('combustible_tickets_otros_co');
+                    if (localBackup) {
+                        let backup = JSON.parse(localBackup);
+                        backup = backup.filter(r => r.id !== id);
+                        localStorage.setItem('combustible_tickets_otros_co', JSON.stringify(backup));
+                    }
+                    alert('✅ Ticket eliminado correctamente');
+                    return true;
+                } catch (error) {
+                    const index = registros.findIndex(r => r.id === id);
+                    if (index !== -1) {
+                        registros.splice(index, 1);
+                        localStorage.setItem('combustible_tickets_otros_co', JSON.stringify(registros));
+                        actualizarAutocompletar();
+                        updateUI();
+                        alert('✅ Ticket eliminado localmente');
+                        return true;
+                    }
+                    alert('Error al eliminar el ticket');
+                    return false;
+                }
+            }
+            return false;
+        };
+        
+        function actualizarMetricas() {
+            if(currentUser.role !== 'admin') return;
+            let filtered = [...registros];
+            const periodo = document.getElementById('metricPeriodo')?.value;
+            const month = document.getElementById('metricMonth')?.value;
+            const year = document.getElementById('metricYear')?.value;
+            const today = getToday();
+            
+            if (periodo === 'diario') { filtered = filtered.filter(r => r.fecha === today); } 
+            else if (periodo === 'semanal') {
+                const todayDate = new Date(today);
+                const weekAgo = new Date(todayDate); weekAgo.setDate(weekAgo.getDate() - 7);
+                const weekAgoStr = weekAgo.toISOString().slice(0,10);
+                filtered = filtered.filter(r => r.fecha && r.fecha >= weekAgoStr);
+            } 
+            else if (periodo === 'mensual' && month) { filtered = filtered.filter(r => r.fecha && r.fecha.startsWith(month)); } 
+            else if (periodo === 'anual' && year) { filtered = filtered.filter(r => r.fecha && r.fecha.startsWith(year)); }
+            
+            const centros = ["Los Ruices", "El Rosal", "La Naya", "Obras", "MSO Caracas", "MSO Visita"];
+            const datosPorCentro = {};
+            centros.forEach(centro => { datosPorCentro[centro] = { litros: 0, costo: 0, tickets: 0 }; });
+            
+            filtered.forEach(r => {
+                if (r.centro && datosPorCentro[r.centro]) {
+                    datosPorCentro[r.centro].litros += (r.litros || 0);
+                    datosPorCentro[r.centro].costo += (r.costoTotal || 0);
+                    datosPorCentro[r.centro].tickets += 1;
+                }
+            });
+            
+            const centrosOrdenados = [...centros].sort();
+            const tbody = document.getElementById('detalleMetricasBody');
+            if (tbody) {
+                let html = '', totalLitrosGeneral = 0, totalCostoGeneral = 0, totalTicketsGeneral = 0;
+                for (const centro of centrosOrdenados) {
+                    const datos = datosPorCentro[centro];
+                    totalLitrosGeneral += datos.litros; totalCostoGeneral += datos.costo; totalTicketsGeneral += datos.tickets;
+                    html += `<tr><td><strong>${centro}</strong></td><td>${datos.litros.toFixed(2)} L</td><td>$${datos.costo.toFixed(2)}</td><td>${datos.tickets}</td></tr>`;
+                }
+                if (totalLitrosGeneral > 0 || totalTicketsGeneral > 0) {
+                    html += `<tr style="border-top: 2px solid var(--border-color); background-color: var(--bg-primary); font-weight: bold;">
+                        <td><strong>TOTAL GENERAL</strong></td><td><strong>${totalLitrosGeneral.toFixed(2)} L</strong></td>
+                        <td><strong>$${totalCostoGeneral.toFixed(2)}</strong></td><td><strong>${totalTicketsGeneral}</strong></td></tr>`;
+                }
+                tbody.innerHTML = html;
+            }
+            
+            const ctx = document.getElementById('barrasChart')?.getContext('2d');
+            if (ctx) {
+                if (barrasChart) barrasChart.destroy();
+                const labels = [], litrosData = [];
+                const colores = ['#3498db', '#2ecc71', '#e74c3c', '#f39c12', '#9b59b6', '#1abc9c'];
+                for (const [centro, datos] of Object.entries(datosPorCentro)) { labels.push(centro); litrosData.push(datos.litros); }
+                barrasChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: { labels, datasets: [{ label: 'Litros Consumidos', data: litrosData, backgroundColor: colores.slice(0, labels.length), borderColor: '#2c3e50', borderWidth: 1, borderRadius: 8 }] },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top' }, title: { display: true, text: 'Consumo de Combustible por Centro', font: { size: 14 } }, tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(2)} litros` } } }, scales: { y: { beginAtZero: true, title: { display: true, text: 'Litros' }, ticks: { callback: (v) => v.toFixed(2) + ' L' } }, x: { title: { display: true, text: 'Centro de Operaciones' }, ticks: { maxRotation: 45, minRotation: 45 } } } }
+                });
+            }
+        }
+        
+        function updateStats() {
+            const today = getToday();
+            const hoy = registros.filter(r => r.fecha === today);
+            const totalLitros = hoy.reduce((s,r) => s + (parseFloat(r.litros) || 0), 0);
+            const totalCosto = hoy.reduce((s,r) => s + (parseFloat(r.costoTotal) || 0), 0);
+            document.getElementById('todayLiters').textContent = totalLitros.toFixed(2);
+            document.getElementById('todayCount').textContent = hoy.length;
+            document.getElementById('todayCost').textContent = `$${totalCosto.toFixed(2)}`;
+            document.getElementById('totalRecords').textContent = registros.length;
+        }
+        
+        function generateTwoCopiesTicketHTML(ticket) {
+            const safe = (v, d = '-') => v === undefined || v === null ? d : v;
+            const isCompleted = ticket.litros && ticket.litros > 0;
+            const litrosDisplay = isCompleted ? `${(ticket.litros || 0).toFixed(2)} L` : '__________ L';
+            const costoDisplay = isCompleted ? `$${(ticket.costoTotal || 0).toFixed(2)}` : '__________ $';
+            const tipoDisplay = ticket.tipo === 'gasolina' ? 'GASOLINA (0.50$/L)' : 'GASOIL (0.48$/L)';
+            const precioUnitario = ticket.tipo === 'gasolina' ? '0.50' : '0.48';
+            
+            const ticketHTML = `
+                <div class="ticket-copy">
+                    <div class="ticket-header"><h2>INTER</h2><div class="subtitle">Tu mundo, nuestro compromiso.</div><div style="font-size:6px;">CONTROL DE COMBUSTIBLE</div></div>
+                    <div class="ticket-code"><span>N° TICKET</span><strong>${safe(ticket.numero)}</strong></div>
+                    <div class="ticket-details">
+                        <div><small>📅 FECHA</small><br><strong>${formatDate(ticket.fecha)}</strong></div>
+                        <div><small>🏢 CENTRO</small><br><strong>${safe(ticket.centro).substring(0, 15)}</strong></div>
+                        ${ticket.departamentoMSO ? `<div><small>📁 DEPTO</small><br><strong>${safe(ticket.departamentoMSO).substring(0, 12)}</strong></div>` : '<div></div>'}
+                        <div><small>🚗 PLACA</small><br><strong>${safe(ticket.placa)}</strong></div>
+                        <div><small>⛽ TIPO</small><br><strong>${tipoDisplay.substring(0, 14)}</strong></div>
+                        <div><small>💰 $/L</small><br><strong>$${precioUnitario}</strong></div>
+                        <div><small>👤 SOLICITANTE</small><br><strong>${safe(ticket.solicitante).substring(0, 14)}</strong></div>
+                        <div><small>📊 LITROS</small><br><strong>${litrosDisplay}</strong></div>
+                        <div><small>💵 TOTAL</small><br><strong>${costoDisplay}</strong></div>
+                        <div><small>✍️ AUTORIZADO</small><br><strong>${safe(ticket.autorizado).substring(0, 14)}</strong></div>
+                    </div>
+                    <div class="signature-area"><div><div class="signature-line"></div><small>NOMBRE ISLERO</small></div><div><div class="signature-line"></div><small>CÉDULA</small></div><div><div class="signature-line"></div><small>FIRMA</small></div></div>
+                    <div class="ticket-obs">📝 OBS: ${safe(ticket.obs, 'Sin observaciones').substring(0, 40)}</div>
+                    ${!isCompleted ? '<div class="ticket-warning">⚠️ ISLERO: LLENAR LITROS Y CALCULAR COSTO ANTES DE FIRMAR</div>' : '<div class="ticket-warning" style="background:#e8f5e9; color:#27ae60;">✅ TICKET COMPLETADO</div>'}
+                    <div style="text-align:center; font-size:5.5px; margin-top:2px; color:#999;">Sistema Control Combustibles INTER</div>
+                </div>
+            `;
+            return `<div class="ticket-container">${ticketHTML}<div class="divider-line">—•—•—•—•—•—•—•—•—•—•—•—•—•—•—•</div>${ticketHTML}</div>`;
+        }
+        
+        window.completarTicket = async function(id) {
+            const r = registros.find(r => r.id === id);
+            if(!r) return;
+            document.getElementById('editTicketBody').innerHTML = `
+                <form id="editForm">
+                    <div style="margin-bottom: 1rem; padding: 8px; background: #f8f9fa; border-radius: 6px;">
+                        <strong>Ticket N°:</strong> ${r.numero}<br><strong>Placa:</strong> ${r.placa}<br>
+                        <strong>Solicitante:</strong> ${r.solicitante}<br>
+                        <strong>Tipo Combustible:</strong> ${r.tipo === 'gasolina' ? 'Gasolina (0.50$/L)' : 'Gasoil (0.48$/L)'}<br>
+                    </div>
+                    <div class="form-group"><label>Litros suministrados *</label><input type="number" id="editLitros" step="0.01" min="0" value="${r.litros || ''}" placeholder="Ingrese los litros surtidos" required></div>
+                    <div class="form-group"><label>Costo Total (Calculado automáticamente)</label><input type="text" id="editCostoMostrar" readonly style="background:#e8f5e9;"></div>
+                    <div class="form-group"><label>Observaciones (opcional)</label><textarea id="editObs">${r.obs || ''}</textarea></div>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Guardar y Completar Ticket</button>
+                </form>
+                <script>
+                    const litrosInput = document.getElementById('editLitros');
+                    const costoMostrar = document.getElementById('editCostoMostrar');
+                    const tipoCombustible = '${r.tipo}';
+                    function actualizarCosto() {
+                        const litros = parseFloat(litrosInput.value) || 0;
+                        const precio = tipoCombustible === 'gasolina' ? 0.50 : 0.48;
+                        costoMostrar.value = ` + '`$${(litros * precio).toFixed(2)}`' + `;
+                    }
+                    litrosInput.addEventListener('input', actualizarCosto);
+                    actualizarCosto();
+                <\/script>
+            `;
+            document.getElementById('editForm').onsubmit = async (e) => {
+                e.preventDefault();
+                const litros = parseFloat(document.getElementById('editLitros').value) || 0;
+                if(litros <= 0) { alert("Debe ingresar una cantidad de litros válida"); return; }
+                const tipo = r.tipo;
+                const costo = litros * (tipo === 'gasolina' ? 0.50 : 0.48);
+                await updateRegistro(id, { litros, costoTotal: costo, obs: document.getElementById('editObs').value, completado: true, fechaCompletado: new Date().toISOString() });
+                document.getElementById('editTicketModal').style.display = 'none';
+                alert('✅ Ticket completado exitosamente con ' + litros + ' litros. Costo total: $' + costo.toFixed(2));
+                updateUI();
+            };
+            document.getElementById('editTicketModal').style.display = 'flex';
+        };
+        
+        window.editRegistro = async function(id) {
+            const r = registros.find(r => r.id === id);
+            if(!r) return;
+            document.getElementById('editTicketBody').innerHTML = `
+                <form id="editForm">
+                    <div class="form-group"><label>Solicitante</label><input id="editSolicitante" value="${r.solicitante || ''}"></div>
+                    <div class="form-group"><label>Placa</label><input id="editPlaca" value="${r.placa || ''}"></div>
+                    <div class="form-group"><label>Tipo</label><select id="editTipo"><option value="gasolina" ${r.tipo==='gasolina'?'selected':''}>Gasolina</option><option value="gasoil" ${r.tipo==='gasoil'?'selected':''}>Gasoil</option></select></div>
+                    <div class="form-group"><label>Litros</label><input type="number" id="editLitros" value="${r.litros || 0}" step="0.01"></div>
+                    <div class="form-group"><label>Autorizado</label><input id="editAutorizado" value="${r.autorizado || ''}"></div>
+                    <div class="form-group"><label>Observaciones</label><textarea id="editObs">${r.obs || ''}</textarea></div>
+                    <button type="submit" class="btn btn-primary">Guardar Cambios</button>
+                </form>`;
+            document.getElementById('editForm').onsubmit = async (e) => {
+                e.preventDefault();
+                const litros = parseFloat(document.getElementById('editLitros').value) || 0;
+                const tipo = document.getElementById('editTipo').value;
+                const costo = litros * (tipo === 'gasolina' ? 0.50 : 0.48);
+                await updateRegistro(id, { solicitante: document.getElementById('editSolicitante').value, placa: document.getElementById('editPlaca').value.toUpperCase(), tipo, litros, costoTotal: costo, autorizado: document.getElementById('editAutorizado').value, obs: document.getElementById('editObs').value, completado: litros > 0 });
+                document.getElementById('editTicketModal').style.display = 'none';
+                alert('Actualizado correctamente');
+            };
+            document.getElementById('editTicketModal').style.display = 'flex';
+        };
+        
+        window.reimprimirTicket = function(id) {
+            const ticket = registros.find(r => r.id === id);
+            if(ticket) { document.getElementById('ticketModalBody').innerHTML = generateTwoCopiesTicketHTML(ticket); document.getElementById('ticketModal').style.display = 'flex'; }
+        };
+        
+        function updateHistorialTable() {
+            let filtered = [...registros];
+            if(currentUser && currentUser.role === 'supervisor' && currentUser.centro) { filtered = filtered.filter(r => r.centro === currentUser.centro); }
+            const placa = document.getElementById('filterPlaca')?.value.toLowerCase() || '';
+            const solicitante = document.getElementById('filterSolicitante')?.value.toLowerCase() || '';
+            const co = document.getElementById('filterCO')?.value || '';
+            const fecha = document.getElementById('filterDate')?.value || '';
+            if(placa) filtered = filtered.filter(r => (r.placa || '').toLowerCase().includes(placa));
+            if(solicitante) filtered = filtered.filter(r => (r.solicitante || '').toLowerCase().includes(solicitante));
+            if(co && currentUser.role === 'admin') filtered = filtered.filter(r => r.centro === co);
+            if(fecha) filtered = filtered.filter(r => r.fecha === fecha);
+            filtered.sort((a, b) => { if (a.fecha !== b.fecha) return b.fecha.localeCompare(a.fecha); return (b.createdAt || '').localeCompare(a.createdAt || ''); });
+            
+            const tbody = document.getElementById('historialBody');
+            if (!tbody) return;
+            if (filtered.length === 0) { tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:40px;">No hay registros disponibles</td></tr>'; return; }
+            let html = '';
+            for (let r of filtered) {
+                const isPending = !r.litros || r.litros === 0;
+                const rowClass = isPending ? 'pending-row' : '';
+                const statusBadge = isPending ? '<span class="status-badge status-pending">Pendiente</span>' : '<span class="status-badge status-completed">Completado</span>';
+                const litrosDisplay = (!r.litros || r.litros === 0) ? '<span style="color: #e67e22;">Pendiente</span>' : (r.litros || 0).toFixed(2);
+                const costoDisplay = (!r.costoTotal || r.costoTotal === 0) ? '<span style="color: #e67e22;">Pendiente</span>' : `$${(r.costoTotal || 0).toFixed(2)}`;
+                html += `<tr class="${rowClass}">
+                    <td>${formatDate(r.fecha)}</td><td><strong>${r.numero || '-'}</strong></td><td>${r.placa || '-'}</td>
+                    <td>${r.centro || '-'}${r.departamentoMSO ? ` (${r.departamentoMSO})` : ''}</td>
+                    <td>${r.solicitante || '-'}</td><td>${r.tipo === 'gasolina' ? '⛽ Gasolina' : '🛢️ Gasoil'}</td>
+                    <td>${litrosDisplay}</td><td>${costoDisplay}</td><td>${statusBadge}</td>
+                    <td class="action-btns">
+                        ${isPending ? `<button class="action-btn complete-btn" onclick="window.completarTicket('${r.id}')"><i class="fas fa-gas-pump"></i> Completar</button>` : `<button class="action-btn edit-btn" onclick="window.editRegistro('${r.id}')">Editar</button>`}
+                        ${currentUser.role === 'admin' ? `<button class="action-btn delete-btn" onclick="window.deleteRegistro('${r.id}')"><i class="fas fa-trash"></i> Eliminar</button>` : ''}
+                        <button class="action-btn print-btn" onclick="window.reimprimirTicket('${r.id}')"><i class="fas fa-print"></i> Reimprimir</button>
+                    </td></tr>`;
+            }
+            tbody.innerHTML = html;
+        }
+
+        // ===== REPORTE POR C.O. (MÚLTIPLES CENTROS) =====
+        function actualizarReporte() {
+            const centroFiltro = document.getElementById('reporteCentro').value;
+            const fechaDesde = document.getElementById('reporteFechaDesde').value;
+            const fechaHasta = document.getElementById('reporteFechaHasta').value;
+            const filtroNombre = document.getElementById('reporteFiltroNombre').value.toLowerCase().trim();
+            
+            let filtered = [...registros];
+            if (centroFiltro) filtered = filtered.filter(r => r.centro === centroFiltro);
+            if (fechaDesde) filtered = filtered.filter(r => r.fecha >= fechaDesde);
+            if (fechaHasta) filtered = filtered.filter(r => r.fecha <= fechaHasta);
+            if (filtroNombre) filtered = filtered.filter(r => (r.solicitante || '').toLowerCase().includes(filtroNombre));
+            filtered.sort((a, b) => b.fecha.localeCompare(a.fecha));
+            
+            let totalLitros = 0, totalCosto = 0;
+            filtered.forEach(r => { totalLitros += parseFloat(r.litros) || 0; totalCosto += parseFloat(r.costoTotal) || 0; });
+            
+            document.getElementById('reporteTotalLitros').textContent = totalLitros.toFixed(2);
+            document.getElementById('reporteTotalCosto').textContent = `$${totalCosto.toFixed(2)}`;
+            document.getElementById('reporteTotalTickets').textContent = filtered.length;
+            
+            const tbody = document.getElementById('reporteBody');
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:40px;">No hay registros para los filtros seleccionados</td></tr>`;
+                return;
+            }
+            let html = '';
+            for (let r of filtered) {
+                const isPending = !r.litros || r.litros === 0;
+                const statusBadge = isPending ? '<span class="status-badge status-pending">Pendiente</span>' : '<span class="status-badge status-completed">Completado</span>';
+                const litrosDisplay = isPending ? '—' : (r.litros || 0).toFixed(2);
+                const costoDisplay = (!r.costoTotal || r.costoTotal === 0) ? '—' : `$${(r.costoTotal || 0).toFixed(2)}`;
+                html += `<tr><td>${formatDate(r.fecha)}</td><td><strong>${r.numero || '-'}</strong></td><td>${r.centro || '-'}</td>
+                    <td>${r.solicitante || '-'}</td><td>${r.placa || '-'}</td><td>${r.tipo === 'gasolina' ? 'Gasolina' : 'Gasoil'}</td>
+                    <td>${litrosDisplay}</td><td>${costoDisplay}</td><td>${r.autorizado || '-'}</td><td>${statusBadge}</td></tr>`;
+            }
+            tbody.innerHTML = html;
+        }
+
+        function exportarReportePDF() {
+            const centroFiltro = document.getElementById('reporteCentro').value || 'Todos los C.O.';
+            const fechaDesde = document.getElementById('reporteFechaDesde').value;
+            const fechaHasta = document.getElementById('reporteFechaHasta').value;
+            const filtroNombre = document.getElementById('reporteFiltroNombre').value.trim() || 'Todos';
+            
+            let filtered = [...registros];
+            if (document.getElementById('reporteCentro').value) filtered = filtered.filter(r => r.centro === document.getElementById('reporteCentro').value);
+            if (fechaDesde) filtered = filtered.filter(r => r.fecha >= fechaDesde);
+            if (fechaHasta) filtered = filtered.filter(r => r.fecha <= fechaHasta);
+            if (filtroNombre !== 'Todos') filtered = filtered.filter(r => (r.solicitante || '').toLowerCase().includes(filtroNombre.toLowerCase()));
+            filtered.sort((a, b) => b.fecha.localeCompare(a.fecha));
+            
+            let totalLitros = 0, totalCosto = 0;
+            filtered.forEach(r => { totalLitros += parseFloat(r.litros) || 0; totalCosto += parseFloat(r.costoTotal) || 0; });
+            
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF('landscape', 'mm', 'letter');
+            doc.setFontSize(18); doc.setTextColor(26, 41, 128);
+            doc.text('INTER - Control de Combustibles', 14, 20);
+            doc.setFontSize(14); doc.setTextColor(0, 0, 0);
+            doc.text(`Reporte de Consumo - ${centroFiltro}`, 14, 30);
+            doc.setFontSize(10); doc.setTextColor(100, 100, 100);
+            doc.text(`Período: ${fechaDesde || 'Inicio'} al ${fechaHasta || 'Hoy'} | Solicitante: ${filtroNombre}`, 14, 38);
+            doc.setFontSize(12); doc.setTextColor(0, 0, 0);
+            doc.text(`Total Litros: ${totalLitros.toFixed(2)} L`, 14, 48);
+            doc.text(`Total Costo: $${totalCosto.toFixed(2)}`, 80, 48);
+            doc.text(`Total Tickets: ${filtered.length}`, 146, 48);
+            
+            const tableData = filtered.map(r => [
+                formatDate(r.fecha), r.numero || '-', r.centro || '-', r.solicitante || '-', r.placa || '-',
+                r.tipo === 'gasolina' ? 'Gasolina' : 'Gasoil',
+                (!r.litros || r.litros === 0) ? '—' : (r.litros || 0).toFixed(2),
+                (!r.costoTotal || r.costoTotal === 0) ? '—' : `$${(r.costoTotal || 0).toFixed(2)}`,
+                r.autorizado || '-', (!r.litros || r.litros === 0) ? 'Pendiente' : 'Completado'
+            ]);
+            
+            doc.autoTable({
+                head: [['Fecha', 'Ticket', 'C.O.', 'Solicitante', 'Placa', 'Tipo', 'Litros', 'Costo', 'Autorizado', 'Estado']],
+                body: tableData, startY: 55,
+                styles: { fontSize: 8, cellPadding: 2 },
+                headStyles: { fillColor: [26, 41, 128], textColor: [255, 255, 255] },
+                didParseCell: function(data) {
+                    if (data.section === 'body' && data.column.index === 9) {
+                        if (data.cell.raw === 'Pendiente') { data.cell.styles.textColor = [243, 156, 18]; data.cell.styles.fontStyle = 'bold'; }
+                        else { data.cell.styles.textColor = [39, 174, 96]; }
+                    }
+                }
+            });
+            
+            const finalY = doc.lastAutoTable.finalY + 8;
+            doc.setFontSize(8); doc.setTextColor(150, 150, 150);
+            doc.text(`Reporte generado: ${new Date().toLocaleString()} | Sistema Control Combustibles INTER`, 14, finalY);
+            doc.save(`Reporte_Combustible_${centroFiltro.replace(/\s/g,'_')}_${fechaDesde || 'inicio'}_${fechaHasta || 'hoy'}.pdf`);
+        }
+        
+        function init() {
+            const today = getToday();
+            document.getElementById('ticketFecha').value = today;
+            document.getElementById('metricMonth').value = today.slice(0,7);
+            document.getElementById('metricYear').value = today.slice(0,4);
+            
+            const firstDayOfMonth = today.slice(0,7) + '-01';
+            document.getElementById('reporteFechaDesde').value = firstDayOfMonth;
+            document.getElementById('reporteFechaHasta').value = today;
+            
+            function updateDate() { document.getElementById('currentDate').textContent = formatDate(getToday()); }
+            updateDate(); setInterval(updateDate, 60000);
+            
+            document.getElementById('ticketForm').onsubmit = async (e) => {
+                e.preventDefault();
+                const centro = document.getElementById('ticketCO').value;
+                if(!centro) { alert("Seleccione centro de operaciones"); return; }
+                let deptoMSO = '';
+                if(centro === 'MSO Caracas') {
+                    deptoMSO = document.getElementById('departamentoMSO').value;
+                    if(!deptoMSO) { alert('Seleccione departamento MSO'); return; }
+                }
+                const solicitante = document.getElementById('ticketSolicitante').value;
+                const placa = document.getElementById('ticketPlaca').value.toUpperCase();
+                const autorizado = document.getElementById('ticketAutorizado').value;
+                if(!solicitante) { alert("Ingrese el solicitante"); return; }
+                if(!placa) { alert("Ingrese la placa"); return; }
+                if(!autorizado) { alert("Ingrese el autorizado"); return; }
+                
+                autocompletarData.solicitantes.add(solicitante); autocompletarData.placas.add(placa); autocompletarData.autorizados.add(autorizado);
+                actualizarAutocompletar();
+                
+                const numeroTicket = generateTicketNumber(centro, deptoMSO);
+                const newRegistro = {
+                    numero: numeroTicket, fecha: getToday(), centro, departamentoMSO: deptoMSO,
+                    solicitante, placa, tipo: document.getElementById('ticketTipo').value,
+                    litros: 0, costoTotal: 0, autorizado, obs: document.getElementById('ticketObs').value,
+                    completado: false, createdAt: new Date().toISOString()
+                };
+                const success = await addRegistro(newRegistro);
+                if(success) {
+                    document.getElementById('ticketModalBody').innerHTML = generateTwoCopiesTicketHTML(newRegistro);
+                    document.getElementById('ticketModal').style.display = 'flex';
+                    document.getElementById('ticketForm').reset();
+                    document.getElementById('ticketFecha').value = getToday();
+                    if(currentUser.role !== 'admin' && currentUser.centro) document.getElementById('ticketCO').value = currentUser.centro;
+                    document.getElementById('ticketNumero').value = generateTicketNumber(document.getElementById('ticketCO').value, document.getElementById('departamentoMSO').value);
+                    alert('✅ Ticket generado exitosamente. El islero debe llenar los litros en la estación de servicio.');
+                }
+            };
+            
+            document.getElementById('ticketCO').onchange = (e) => {
+                const showDepto = (e.target.value === 'MSO Caracas' && currentUser.role === 'admin');
+                document.getElementById('departamentoMsoGroup').style.display = showDepto ? 'block' : 'none';
+                document.getElementById('ticketNumero').value = generateTicketNumber(e.target.value, document.getElementById('departamentoMSO').value);
+            };
+            document.getElementById('departamentoMSO').onchange = () => {
+                document.getElementById('ticketNumero').value = generateTicketNumber(document.getElementById('ticketCO').value, document.getElementById('departamentoMSO').value);
+            };
+            
+            document.getElementById('clearFilters').onclick = () => {
+                document.getElementById('filterPlaca').value = ''; document.getElementById('filterSolicitante').value = '';
+                if(currentUser.role === 'admin') document.getElementById('filterCO').value = '';
+                document.getElementById('filterDate').value = ''; updateHistorialTable();
+            };
+            
+            document.getElementById('metricPeriodo').onchange = (e) => {
+                document.getElementById('monthGroup').style.display = e.target.value === 'mensual' ? 'flex' : 'none';
+                document.getElementById('yearGroup').style.display = e.target.value === 'anual' ? 'flex' : 'none';
+            };
+            document.getElementById('aplicarFiltros').onclick = actualizarMetricas;
+            
+            document.getElementById('btnAplicarReporte').onclick = actualizarReporte;
+            document.getElementById('btnExportarReporte').onclick = exportarReportePDF;
+            document.getElementById('reporteFechaDesde').onchange = actualizarReporte;
+            document.getElementById('reporteFechaHasta').onchange = actualizarReporte;
+            document.getElementById('reporteFiltroNombre').oninput = actualizarReporte;
+            document.getElementById('reporteCentro').onchange = actualizarReporte;
+            
+            document.querySelectorAll('.close-modal').forEach(btn => btn.onclick = () => {
+                document.getElementById('ticketModal').style.display = 'none';
+                document.getElementById('editTicketModal').style.display = 'none';
+            });
+            document.getElementById('printTicketBtn').onclick = () => window.print();
+            document.getElementById('themeToggle').onclick = () => {
+                document.body.classList.toggle('dark-mode');
+                document.getElementById('themeToggle').innerHTML = document.body.classList.contains('dark-mode') ? '<i class="fas fa-sun"></i> Modo Claro' : '<i class="fas fa-moon"></i> Modo Oscuro';
+            };
+            
+            document.querySelectorAll('.menu-btn').forEach(btn => {
+                btn.onclick = () => {
+                    const section = btn.dataset.section;
+                    if(section) {
+                        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+                        document.getElementById(section).classList.add('active');
+                        document.querySelectorAll('.menu-btn').forEach(b => b.classList.remove('active'));
+                        btn.classList.add('active');
+                        if(section === 'metricas' && currentUser.role === 'admin') actualizarMetricas();
+                        if(section === 'historial') updateHistorialTable();
+                        if(section === 'reporte') actualizarReporte();
+                    }
+                };
+            });
+            updateUI();
+            setTimeout(actualizarReporte, 500);
+        }
+        
+        function updateUI() { 
+            updateStats(); updateHistorialTable(); 
+            if(currentUser && currentUser.role === 'admin') { actualizarMetricas(); actualizarReporte(); }
+        }
+        
+        window.login = login;
+        window.logout = logout;
+        document.getElementById('loginPass')?.addEventListener('keypress', (e) => { if(e.key === 'Enter') login(); });
+        
+        if(localStorage.getItem('currentUser_otros_co')) {
+            const saved = JSON.parse(localStorage.getItem('currentUser_otros_co'));
+            if(USUARIOS[saved.username] && USUARIOS[saved.username].password === saved.password) {
+                currentUser = saved;
+                document.getElementById('loginContainer').style.display = 'none';
+                document.getElementById('appContainer').style.display = 'block';
+                document.getElementById('userRoleDisplay').textContent = currentUser.name + (currentUser.role === 'admin' ? ' (Admin)' : ' (Supervisor)');
+                document.getElementById('userCODisplay').textContent = currentUser.centro || 'Todos los Centros';
+                if(currentUser.role === 'admin') {
+                    document.getElementById('menuMetricas').style.display = 'flex';
+                    document.getElementById('menuReporte').style.display = 'flex';
+                } else if(currentUser.centro) {
+                    const ticketCO = document.getElementById('ticketCO');
+                    for(let i=0; i<ticketCO.options.length; i++) { if(ticketCO.options[i].value === currentUser.centro) ticketCO.selectedIndex = i; }
+                    ticketCO.disabled = true;
+                    const filterCO = document.getElementById('filterCO');
+                    for(let i=0; i<filterCO.options.length; i++) { if(filterCO.options[i].value === currentUser.centro) filterCO.selectedIndex = i; }
+                    filterCO.disabled = true;
+                }
+                loadDataFromFirebase().then(() => init());
+            } else document.getElementById('loginContainer').style.display = 'flex';
+        }
+    </script>
+</body>
+</html>
