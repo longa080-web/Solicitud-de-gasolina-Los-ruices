@@ -249,6 +249,8 @@
                                             <option value="Importaciones">Importaciones</option>
                                             <option value="RRHH MSO">RRHH MSO</option>
                                             <option value="Corporativo MSO">Corporativo MSO</option>
+                                            <option value="Comercial">Comercial</option>
+                                            <option value="Corporativo">Corporativo</option>
                                         </select>
                                     </div>
                                     <div class="form-group"><label>Solicitante *</label><input type="text" id="ticketSolicitante" list="solicitantesList" required autocomplete="off"></div>
@@ -463,7 +465,8 @@
                 const deptoMap = {
                     'Presidencia': 'PRE', 'Documentacion de Obras': 'DOC', 'Marketing': 'MKT',
                     'Operaciones IP': 'OPIP', 'Backbone': 'BB', 'Importaciones': 'IMP',
-                    'RRHH MSO': 'RRHH', 'Corporativo MSO': 'CORP'
+                    'RRHH MSO': 'RRHH', 'Corporativo MSO': 'CORP',
+                    'Comercial': 'COM', 'Corporativo': 'CORP2'
                 };
                 prefix = deptoMap[departamentoMSO] || 'MSO';
             } else {
