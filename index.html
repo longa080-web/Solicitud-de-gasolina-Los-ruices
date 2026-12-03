@@ -401,6 +401,14 @@
                                     <option value="MSO Visita">MSO Visita</option>
                                 </select></div>
                                 <div class="form-group"><input type="date" id="filterDate"></div>
+                                <!-- NUEVO: Selector de estado para filtrar Pendientes / Completados -->
+                                <div class="form-group">
+                                    <select id="filterEstado">
+                                        <option value="">Todos los estados</option>
+                                        <option value="pendiente">⏳ Pendiente</option>
+                                        <option value="completado">✅ Completado</option>
+                                    </select>
+                                </div>
                                 <button id="clearFilters" class="btn btn-secondary btn-sm">Limpiar</button>
                             </div>
                             <div class="table-container">
@@ -884,10 +892,21 @@
             const solicitante = document.getElementById('filterSolicitante')?.value.toLowerCase() || '';
             const co = document.getElementById('filterCO')?.value || '';
             const fecha = document.getElementById('filterDate')?.value || '';
+            // NUEVO: Obtener el estado seleccionado
+            const estado = document.getElementById('filterEstado')?.value || '';
+            
             if(placa) filtered = filtered.filter(r => (r.placa || '').toLowerCase().includes(placa));
             if(solicitante) filtered = filtered.filter(r => (r.solicitante || '').toLowerCase().includes(solicitante));
             if(co && currentUser.role === 'admin') filtered = filtered.filter(r => r.centro === co);
             if(fecha) filtered = filtered.filter(r => r.fecha === fecha);
+            
+            // NUEVO: Aplicar filtro por estado (pendiente / completado)
+            if (estado === 'pendiente') {
+                filtered = filtered.filter(r => !r.litros || r.litros === 0);
+            } else if (estado === 'completado') {
+                filtered = filtered.filter(r => r.litros && r.litros > 0);
+            }
+            
             filtered.sort((a, b) => { if (a.fecha !== b.fecha) return b.fecha.localeCompare(a.fecha); return (b.createdAt || '').localeCompare(a.createdAt || ''); });
             
             const tbody = document.getElementById('historialBody');
@@ -1072,8 +1091,13 @@
             document.getElementById('clearFilters').onclick = () => {
                 document.getElementById('filterPlaca').value = ''; document.getElementById('filterSolicitante').value = '';
                 if(currentUser.role === 'admin') document.getElementById('filterCO').value = '';
-                document.getElementById('filterDate').value = ''; updateHistorialTable();
+                document.getElementById('filterDate').value = ''; 
+                document.getElementById('filterEstado').value = '';   // NUEVO: limpiar filtro de estado
+                updateHistorialTable();
             };
+            
+            // NUEVO: Aplicar filtro de estado automáticamente al cambiar
+            document.getElementById('filterEstado').addEventListener('change', updateHistorialTable);
             
             document.getElementById('metricPeriodo').onchange = (e) => {
                 document.getElementById('monthGroup').style.display = e.target.value === 'mensual' ? 'flex' : 'none';
